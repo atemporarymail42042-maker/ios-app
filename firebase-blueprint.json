@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "LicenseKeyClaim": {
+      "title": "LicenseKeyClaim",
+      "description": "Immutable single-use license key activation record bound to one Google user and one app installation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the claiming Google user."
+        },
+        "deviceInstallId": {
+          "type": "string",
+          "description": "App installation and hardware fingerprint hash."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["ONE_HOUR", "ONE_DAY", "ONE_MONTH"],
+          "description": "License duration tier."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Exact duration in milliseconds enforced by server rules."
+        },
+        "activatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Authoritative server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Record creation server timestamp."
+        }
+      },
+      "required": ["userId", "deviceInstallId", "tier", "durationMs", "activatedAt", "createdAt"]
+    },
+    "SessionClockState": {
+      "title": "SessionClockState",
+      "description": "Server timestamp heartbeat anchor used to verify authoritative UTC server time.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the session owner."
+        },
+        "deviceInstallId": {
+          "type": "string",
+          "description": "Device installation identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Initial server heartbeat timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Latest server heartbeat timestamp."
+        }
+      },
+      "required": ["userId", "deviceInstallId", "createdAt", "updatedAt"]
+    },
+    "ActiveClient": {
+      "title": "ActiveClient",
+      "description": "Live user/device presence record readable by the admin to monitor active Gmail accounts and devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Authenticated Google email address."
+        },
+        "deviceInstallId": {
+          "type": "string",
+          "description": "App installation and device fingerprint hash."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Human-readable device manufacturer and model."
+        },
+        "activeKey": {
+          "type": "string",
+          "description": "Currently active license key if any."
+        },
+        "tierLabel": {
+          "type": "string",
+          "description": "License tier label (1 Hour, 1 Day, 1 Month, or No Key)."
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Server-computed expiration epoch in UTC milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Initial server registration timestamp."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Latest server heartbeat timestamp."
+        }
+      },
+      "required": ["userId", "email", "deviceInstallId", "deviceLabel", "activeKey", "tierLabel", "expiresAtMs", "createdAt", "lastSeenAt"]
+    },
+    "BlockedTarget": {
+      "title": "BlockedTarget",
+      "description": "Admin-managed block entry targeting a user UID, hashed Gmail address, or device install ID.",
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "enum": ["EMAIL", "DEVICE", "UID"],
+          "description": "Kind of identifier blocked."
+        },
+        "targetValue": {
+          "type": "string",
+          "description": "Display label (email or device model) for admin reference."
+        },
+        "blockedBy": {
+          "type": "string",
+          "description": "Admin Firebase Auth UID."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Block reason shown to user or admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the block was applied."
+        }
+      },
+      "required": ["targetType", "targetValue", "blockedBy", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/licenseKeys/{keyCode}": {
+      "schema": { "$ref": "#/entities/LicenseKeyClaim" },
+      "description": "Global single-use license key claims indexed by exact key code."
+    },
+    "/users/{userId}/sessionState/{stateId}": {
+      "schema": { "$ref": "#/entities/SessionClockState" },
+      "description": "User-owned server clock heartbeat document."
+    },
+    "/activeClients/{userId}": {
+      "schema": { "$ref": "#/entities/ActiveClient" },
+      "description": "Live user and device presence entries monitored by the admin."
+    },
+    "/blockedTargets/{targetId}": {
+      "schema": { "$ref": "#/entities/BlockedTarget" },
+      "description": "Admin-controlled blocklist entries enforced on login and heartbeat checks."
+    }
+  }
+}

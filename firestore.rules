@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'aceteenpatti1@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAllowedLicenseKey(keyCode) {
+      return keyCode in [
+        // 1-Hour Keys (10)
+        'SM1H-7K4M-9Q2X', 'SM1H-3N8P-5V6R', 'SM1H-9W2C-4T7H', 'SM1H-6B5J-8D3F', 'SM1H-2X9G-7M4K',
+        'SM1H-8R3V-6N2P', 'SM1H-4F7D-9B5W', 'SM1H-5H6T-2C8Z', 'SM1H-9M2Y-3J7S', 'SM1H-8Q4A-6E9N',
+        // 1-Day Keys (20)
+        'SM1D-4K8W-2N7R', 'SM1D-9P3F-6M5T', 'SM1D-2V7C-8H4J', 'SM1D-5B9X-3D6Q', 'SM1D-7G2M-4R8Y',
+        'SM1D-8N5Z-9K3W', 'SM1D-3T6H-7F2P', 'SM1D-6C4J-5V9B', 'SM1D-9E8S-2A7D', 'SM1D-2R5K-8W4G',
+        'SM1D-4Y7N-6P3M', 'SM1D-8A2Q-5T9C', 'SM1D-3H9D-7X2F', 'SM1D-5M6V-9B4N', 'SM1D-7W3B-2J8K',
+        'SM1D-9F4P-6Z5H', 'SM1D-2D8T-4N7S', 'SM1D-6J5R-8G3A', 'SM1D-4X9C-3Q6E', 'SM1D-8Z2Y-7K5W',
+        // 1-Month Keys (15)
+        'SM1M-6R2N-9W5K', 'SM1M-3P8T-4F7M', 'SM1M-9H4B-7D2V', 'SM1M-2C7X-5J9Q', 'SM1M-5K3Z-8M6G',
+        'SM1M-8N9F-2R4W', 'SM1M-4V6D-6Y3P', 'SM1M-7M2S-9A8T', 'SM1M-3G5J-4H7C', 'SM1M-6T8Q-2B5N',
+        'SM1M-9W4E-7K3R', 'SM1M-2Z7Y-5X8D', 'SM1M-4D6A-8P2F', 'SM1M-7J9C-3V6H', 'SM1M-5B3K-6N9M'
+      ];
+    }
+
+    function isValidLicenseKeyClaim(keyCode, data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.deviceInstallId is string &&
+             data.deviceInstallId.size() >= 16 &&
+             data.deviceInstallId.size() <= 128 &&
+             data.tier is string &&
+             data.durationMs is int &&
+             (
+               (data.tier == 'ONE_HOUR' && data.durationMs == 3600000 && keyCode.matches('^SM1H-.*')) ||
+               (data.tier == 'ONE_DAY' && data.durationMs == 86400000 && keyCode.matches('^SM1D-.*')) ||
+               (data.tier == 'ONE_MONTH' && data.durationMs == 2592000000 && keyCode.matches('^SM1M-.*'))
+             ) &&
+             data.activatedAt is timestamp &&
+             data.activatedAt <= request.time &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidSessionState(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.deviceInstallId is string &&
+             data.deviceInstallId.size() >= 16 &&
+             data.deviceInstallId.size() <= 128 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidActiveClient(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.email is string &&
+             data.email.size() >= 3 &&
+             data.email.size() <= 160 &&
+             data.deviceInstallId is string &&
+             data.deviceInstallId.size() >= 16 &&
+             data.deviceInstallId.size() <= 128 &&
+             data.deviceLabel is string &&
+             data.deviceLabel.size() >= 1 &&
+             data.deviceLabel.size() <= 120 &&
+             data.activeKey is string &&
+             data.activeKey.size() <= 32 &&
+             data.tierLabel is string &&
+             data.tierLabel.size() <= 32 &&
+             data.expiresAtMs is int &&
+             data.expiresAtMs >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.lastSeenAt is timestamp &&
+             data.lastSeenAt <= request.time;
+    }
+
+    function isValidBlockedTarget(data) {
+      return data.targetType is string &&
+             data.targetType in ['EMAIL', 'DEVICE', 'UID'] &&
+             data.targetValue is string &&
+             data.targetValue.size() >= 1 &&
+             data.targetValue.size() <= 160 &&
+             data.blockedBy is string &&
+             data.blockedBy == request.auth.uid &&
+             data.blockedBy.size() >= 1 &&
+             data.blockedBy.size() <= 128 &&
+             data.reason is string &&
+             data.reason.size() >= 1 &&
+             data.reason.size() <= 200 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    match /licenseKeys/{keyCode} {
+      // Unclaimed docs return non-existent to signed-in check; claimed docs readable by claiming user or admin
+      allow get: if isSignedIn() &&
+                    isValidId(keyCode) &&
+                    (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(keyCode) &&
+                       isAllowedLicenseKey(keyCode) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceInstallId', 'tier', 'durationMs', 'activatedAt', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceInstallId', 'tier', 'durationMs', 'activatedAt', 'createdAt']) &&
+                       isValidLicenseKeyClaim(keyCode, incoming());
+
+      // Single-use immutable records: never allow updates or deletions
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/sessionState/{stateId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(stateId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(stateId) &&
+                       stateId == 'current' &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceInstallId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceInstallId', 'createdAt', 'updatedAt']) &&
+                       isValidSessionState(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(stateId) &&
+                       stateId == 'current' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSessionState(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['deviceInstallId', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /activeClients/{userId} {
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == userId && isValidId(userId));
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'deviceInstallId', 'deviceLabel', 'activeKey', 'tierLabel', 'expiresAtMs', 'createdAt', 'lastSeenAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'deviceInstallId', 'deviceLabel', 'activeKey', 'tierLabel', 'expiresAtMs', 'createdAt', 'lastSeenAt']) &&
+                       isValidActiveClient(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidActiveClient(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'deviceInstallId', 'deviceLabel', 'activeKey', 'tierLabel', 'expiresAtMs', 'lastSeenAt']);
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /blockedTargets/{targetId} {
+      // Signed-in users can check only deterministic UID/hashed-email/hashed-device IDs via single get; listing is admin-only
+      allow get: if isAdmin() ||
+                    (isSignedIn() &&
+                     isValidId(targetId) &&
+                     (
+                       targetId == ('uid_' + request.auth.uid) ||
+                       targetId.matches('^email_[0-9a-f]{40,64}$') ||
+                       targetId.matches('^dev_[0-9a-f]{32,64}$')
+                     ));
+
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(targetId) &&
+                       incoming().blockedBy == request.auth.uid &&
+                       incoming().keys().hasAll(['targetType', 'targetValue', 'blockedBy', 'reason', 'createdAt']) &&
+                       incoming().keys().hasOnly(['targetType', 'targetValue', 'blockedBy', 'reason', 'createdAt']) &&
+                       isValidBlockedTarget(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(targetId) &&
+                       incoming().blockedBy == request.auth.uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidBlockedTarget(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['targetType', 'targetValue', 'blockedBy', 'reason']);
+
+      allow delete: if isAdmin() && isValidId(targetId);
+    }
+  }
+}
